@@ -787,7 +787,9 @@ class MainActivity : AppCompatActivity() {
             setUiState(State.DISCONNECTED)
         }
 
-        findViewById<TextView>(R.id.versionLabel).text = getAppVersion()
+        val appVersion = getAppVersion()
+        findViewById<TextView>(R.id.versionLabel).text = appVersion
+        findViewById<TextView>(R.id.headerVersionLabel)?.text = appVersion
         findViewById<TextView>(R.id.buildDetailLabel).text = getBuildInfo()
 
         if (savedInstanceState != null) {
