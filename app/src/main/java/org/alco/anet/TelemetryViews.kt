@@ -9,7 +9,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.DashPathEffect
 import android.graphics.Shader
+import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
@@ -296,7 +298,9 @@ class ConnectivitySegmentsView @JvmOverloads constructor(
 }
 
 /**
- * Плавный 60-точечный график скорости RX / TX (карточка СКОРОСТЬ / ТРАФИК).
+ * Научный 60-точечный график скорости RX / TX с осями |__:
+ * - левая ось Y: реальная линейная шкала скорости (Б/с, КБ/с, МБ/с, ГБ/с)
+ * - нижняя ось X: временное окно 30 секунд (-30с .. 0с)
  */
 class TelemetrySparklineView @JvmOverloads constructor(
     context: Context,
@@ -306,45 +310,86 @@ class TelemetrySparklineView @JvmOverloads constructor(
 
     companion object {
         private const val HISTORY_SIZE = 60
+        private const val WINDOW_SECONDS = 30
+        private const val MIN_SCALE_BPS = 10.0 * 1024.0
+        private val NICE_STEPS = doubleArrayOf(
+            2.0, 4.0, 6.0, 8.0, 10.0,
+            20.0, 40.0, 50.0, 80.0, 100.0,
+            150.0, 200.0, 300.0, 400.0, 500.0,
+            600.0, 800.0, 1000.0, 1024.0
+        )
     }
+
+    private var rxBpsHistory = LongArray(HISTORY_SIZE) { 0L }
+    private var txBpsHistory = LongArray(HISTORY_SIZE) { 0L }
+    private var hasRawBpsHistory = false
 
     private var rxCurve = FloatArray(HISTORY_SIZE) { 0f }
     private var txCurve = FloatArray(HISTORY_SIZE) { 0f }
 
-    // Локальный кольцевой буфер для fallback-обновлений из строковой статистики
-    private val rxRawHistory = DoubleArray(HISTORY_SIZE) { 0.0 }
-    private val txRawHistory = DoubleArray(HISTORY_SIZE) { 0.0 }
-
     private val density = resources.displayMetrics.density
+    private val scaledDensity = resources.displayMetrics.scaledDensity
+
     private val rxStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.8f * density
+        strokeWidth = 1.7f * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.parseColor("#E8F5E9")
+        color = Color.parseColor("#00E676")
     }
 
     private val txStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.2f * density
+        strokeWidth = 1.25f * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.parseColor("#88EEBC7A")
+        color = Color.parseColor("#D9EEBC7A")
     }
 
     private val rxFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
 
-    private val baselinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val txFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.argb(22, 238, 188, 122)
+    }
+
+    private val axisPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1f * density
-        color = Color.parseColor("#24FFFFFF")
+        strokeWidth = 1.0f * density
+        color = Color.parseColor("#66FFFFFF")
+    }
+
+    private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 0.75f * density
+        color = Color.parseColor("#22FFFFFF")
+        pathEffect = DashPathEffect(floatArrayOf(3f * density, 3f * density), 0f)
+    }
+
+    private val axisLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#9AA0A6")
+        textSize = 8.2f * scaledDensity
+        typeface = Typeface.MONOSPACE
+    }
+
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
     }
 
     private val rxPath = Path()
     private val rxFillPath = Path()
     private val txPath = Path()
+    private val txFillPath = Path()
+
+    fun setSpeedHistory(newRxBps: LongArray, newTxBps: LongArray) {
+        if (newRxBps.isEmpty() && newTxBps.isEmpty()) return
+        hasRawBpsHistory = true
+        rxBpsHistory = fitLongTail(newRxBps, HISTORY_SIZE)
+        txBpsHistory = fitLongTail(newTxBps, HISTORY_SIZE)
+        invalidate()
+    }
 
     fun setCurves(newRx: FloatArray, newTx: FloatArray) {
         if (newRx.isNotEmpty()) {
@@ -357,31 +402,31 @@ class TelemetrySparklineView @JvmOverloads constructor(
     }
 
     fun pushFallbackSpeedSample(rxBps: Double, txBps: Double) {
-        System.arraycopy(rxRawHistory, 1, rxRawHistory, 0, HISTORY_SIZE - 1)
-        System.arraycopy(txRawHistory, 1, txRawHistory, 0, HISTORY_SIZE - 1)
-        rxRawHistory[HISTORY_SIZE - 1] = rxBps.coerceAtLeast(0.0)
-        txRawHistory[HISTORY_SIZE - 1] = txBps.coerceAtLeast(0.0)
-
-        var peak = 1024.0
-        for (i in 0 until HISTORY_SIZE) {
-            if (rxRawHistory[i] > peak) peak = rxRawHistory[i]
-            if (txRawHistory[i] > peak) peak = txRawHistory[i]
-        }
-        for (i in 0 until HISTORY_SIZE) {
-            rxCurve[i] = (rxRawHistory[i] / peak).toFloat().coerceIn(0f, 1f)
-            txCurve[i] = (txRawHistory[i] / peak).toFloat().coerceIn(0f, 1f)
-        }
+        hasRawBpsHistory = true
+        System.arraycopy(rxBpsHistory, 1, rxBpsHistory, 0, HISTORY_SIZE - 1)
+        System.arraycopy(txBpsHistory, 1, txBpsHistory, 0, HISTORY_SIZE - 1)
+        rxBpsHistory[HISTORY_SIZE - 1] = rxBps.coerceAtLeast(0.0).toLong()
+        txBpsHistory[HISTORY_SIZE - 1] = txBps.coerceAtLeast(0.0).toLong()
         invalidate()
     }
 
     fun clearGraph() {
+        hasRawBpsHistory = false
         for (i in 0 until HISTORY_SIZE) {
             rxCurve[i] = 0f
             txCurve[i] = 0f
-            rxRawHistory[i] = 0.0
-            txRawHistory[i] = 0.0
+            rxBpsHistory[i] = 0L
+            txBpsHistory[i] = 0L
         }
         invalidate()
+    }
+
+    private fun fitLongTail(src: LongArray, targetLen: Int): LongArray {
+        val out = LongArray(targetLen)
+        if (src.isEmpty()) return out
+        val copyLen = min(src.size, targetLen)
+        System.arraycopy(src, src.size - copyLen, out, targetLen - copyLen, copyLen)
+        return out
     }
 
     private fun resample(src: FloatArray, targetLen: Int): FloatArray {
@@ -394,44 +439,173 @@ class TelemetrySparklineView @JvmOverloads constructor(
         return out
     }
 
+    private fun computeNiceMaxBps(rawPeakBps: Long): Double {
+        if (rawPeakBps <= 0L) return MIN_SCALE_BPS
+        val target = max(MIN_SCALE_BPS, rawPeakBps.toDouble() * 1.15)
+        var unitFactor = 1.0
+        while (target / unitFactor >= 1024.0 && unitFactor < 1024.0 * 1024.0 * 1024.0) {
+            unitFactor *= 1024.0
+        }
+        val scaled = target / unitFactor
+        for (step in NICE_STEPS) {
+            if (step >= scaled) return step * unitFactor
+        }
+        return 1024.0 * unitFactor
+    }
+
+    private fun formatAxisSpeed(bps: Double): String {
+        if (bps <= 0.5) return "0"
+        val kb = 1024.0
+        val mb = kb * 1024.0
+        val gb = mb * 1024.0
+        return when {
+            bps >= gb -> formatAxisNum(bps / gb) + " ГБ/с"
+            bps >= mb -> formatAxisNum(bps / mb) + " МБ/с"
+            bps >= kb -> formatAxisNum(bps / kb) + " КБ/с"
+            else -> "${bps.toInt()} Б/с"
+        }
+    }
+
+    private fun formatAxisNum(value: Double): String {
+        val rounded = kotlin.math.round(value * 10.0) / 10.0
+        return if (kotlin.math.abs(rounded - rounded.toLong().toDouble()) < 0.05) {
+            rounded.toLong().toString()
+        } else {
+            String.format(java.util.Locale.US, "%.1f", rounded)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 4f || h <= 4f) return
+        if (w <= 20f || h <= 20f) return
 
-        val topPad = 3f * density
-        val bottomPad = 2f * density
-        val usableH = (h - topPad - bottomPad).coerceAtLeast(4f)
-        val baseY = h - bottomPad
+        var maxRawBps = 0L
+        if (hasRawBpsHistory) {
+            for (i in 0 until HISTORY_SIZE) {
+                if (rxBpsHistory[i] > maxRawBps) maxRawBps = rxBpsHistory[i]
+                if (txBpsHistory[i] > maxRawBps) maxRawBps = txBpsHistory[i]
+            }
+        }
+        val scaleMaxBps = computeNiceMaxBps(maxRawBps)
 
-        // Базовая тонкая линия внизу графика
-        canvas.drawLine(0f, baseY, w, baseY, baselinePaint)
+        val topLabel = formatAxisSpeed(scaleMaxBps)
+        val midLabel = formatAxisSpeed(scaleMaxBps * 0.5)
+        val zeroLabel = "0"
 
-        buildSmoothPath(txCurve, w, topPad, usableH, baseY, txPath, null)
+        val labelGap = 5f * density
+        val maxYLabelW = max(
+            axisLabelPaint.measureText(topLabel),
+            max(axisLabelPaint.measureText(midLabel), axisLabelPaint.measureText(zeroLabel))
+        )
+        val plotLeft = max(36f * density, maxYLabelW + labelGap + 3f * density)
+        val plotRight = w - 4f * density
+        val fm = axisLabelPaint.fontMetrics
+        val labelHeight = fm.descent - fm.ascent
+        val plotTop = max(5f * density, labelHeight * 0.65f)
+        val plotBottom = h - (labelHeight + 5f * density)
+        val plotW = (plotRight - plotLeft).coerceAtLeast(8f)
+        val plotH = (plotBottom - plotTop).coerceAtLeast(8f)
+        val plotMidY = plotTop + plotH * 0.5f
+
+        // 1. Сетка внутри области графика
+        canvas.drawLine(plotLeft, plotTop, plotRight, plotTop, gridPaint)
+        canvas.drawLine(plotLeft, plotMidY, plotRight, plotMidY, gridPaint)
+        val xTick1 = plotLeft + plotW / 3f
+        val xTick2 = plotLeft + (2f * plotW) / 3f
+        canvas.drawLine(xTick1, plotTop, xTick1, plotBottom, gridPaint)
+        canvas.drawLine(xTick2, plotTop, xTick2, plotBottom, gridPaint)
+
+        // 2. Кривые RX / TX, строго ограниченные областью |__
+        val normRx = FloatArray(HISTORY_SIZE)
+        val normTx = FloatArray(HISTORY_SIZE)
+        if (hasRawBpsHistory) {
+            for (i in 0 until HISTORY_SIZE) {
+                normRx[i] = (rxBpsHistory[i].toDouble() / scaleMaxBps).toFloat().coerceIn(0f, 1f)
+                normTx[i] = (txBpsHistory[i].toDouble() / scaleMaxBps).toFloat().coerceIn(0f, 1f)
+            }
+        } else {
+            for (i in 0 until HISTORY_SIZE) {
+                normRx[i] = rxCurve[i].coerceIn(0f, 1f)
+                normTx[i] = txCurve[i].coerceIn(0f, 1f)
+            }
+        }
+
+        val saveCount = canvas.save()
+        canvas.clipRect(plotLeft, plotTop - 1.5f * density, plotRight + 1.5f * density, plotBottom + 1f)
+
+        buildSmoothPath(normTx, plotLeft, plotW, plotH, plotBottom, txPath, txFillPath)
+        canvas.drawPath(txFillPath, txFillPaint)
         canvas.drawPath(txPath, txStrokePaint)
 
-        buildSmoothPath(rxCurve, w, topPad, usableH, baseY, rxPath, rxFillPath)
+        buildSmoothPath(normRx, plotLeft, plotW, plotH, plotBottom, rxPath, rxFillPath)
         rxFillPaint.shader = LinearGradient(
             0f,
-            topPad,
+            plotTop,
             0f,
-            baseY,
+            plotBottom,
             intArrayOf(
-                Color.argb(95, 0, 230, 118),
-                Color.argb(10, 0, 230, 118)
+                Color.argb(90, 0, 230, 118),
+                Color.argb(8, 0, 230, 118)
             ),
             null,
             Shader.TileMode.CLAMP
         )
         canvas.drawPath(rxFillPath, rxFillPaint)
         canvas.drawPath(rxPath, rxStrokePaint)
+
+        val lastRxNorm = normRx[HISTORY_SIZE - 1]
+        if (lastRxNorm > 0.005f) {
+            val endY = plotBottom - lastRxNorm * plotH
+            dotPaint.color = Color.parseColor("#00E676")
+            canvas.drawCircle(plotRight, endY, 2.3f * density, dotPaint)
+            dotPaint.color = Color.WHITE
+            canvas.drawCircle(plotRight, endY, 1.0f * density, dotPaint)
+        }
+        canvas.restoreToCount(saveCount)
+
+        // 3. Оси |__ и засечки
+        canvas.drawLine(plotLeft, plotTop, plotLeft, plotBottom, axisPaint)
+        canvas.drawLine(plotLeft, plotBottom, plotRight, plotBottom, axisPaint)
+
+        val tickLen = 2.5f * density
+        // Засечки по оси Y
+        canvas.drawLine(plotLeft - tickLen, plotTop, plotLeft, plotTop, axisPaint)
+        canvas.drawLine(plotLeft - tickLen, plotMidY, plotLeft, plotMidY, axisPaint)
+        canvas.drawLine(plotLeft - tickLen, plotBottom, plotLeft, plotBottom, axisPaint)
+        // Засечки по оси X
+        canvas.drawLine(plotLeft, plotBottom, plotLeft, plotBottom + tickLen, axisPaint)
+        canvas.drawLine(xTick1, plotBottom, xTick1, plotBottom + tickLen, axisPaint)
+        canvas.drawLine(xTick2, plotBottom, xTick2, plotBottom + tickLen, axisPaint)
+        canvas.drawLine(plotRight, plotBottom, plotRight, plotBottom + tickLen, axisPaint)
+
+        // 4. Подписи левой оси (скорость)
+        axisLabelPaint.textAlign = Paint.Align.RIGHT
+        val labelX = plotLeft - labelGap
+        val topBaseline = max(-fm.ascent, plotTop - (fm.ascent + fm.descent) * 0.5f)
+        val midBaseline = plotMidY - (fm.ascent + fm.descent) * 0.5f
+        val zeroBaseline = plotBottom - (fm.ascent + fm.descent) * 0.35f
+        canvas.drawText(topLabel, labelX, topBaseline, axisLabelPaint)
+        canvas.drawText(midLabel, labelX, midBaseline, axisLabelPaint)
+        canvas.drawText(zeroLabel, labelX, zeroBaseline, axisLabelPaint)
+
+        // 5. Подписи нижней оси (время: -30с .. 0с)
+        val xBaseline = h - 1.5f * density
+        val tStep = WINDOW_SECONDS / 3
+        axisLabelPaint.textAlign = Paint.Align.LEFT
+        canvas.drawText("-${WINDOW_SECONDS}с", plotLeft, xBaseline, axisLabelPaint)
+        axisLabelPaint.textAlign = Paint.Align.CENTER
+        canvas.drawText("-${WINDOW_SECONDS - tStep}с", xTick1, xBaseline, axisLabelPaint)
+        canvas.drawText("-${WINDOW_SECONDS - 2 * tStep}с", xTick2, xBaseline, axisLabelPaint)
+        axisLabelPaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("0с", plotRight, xBaseline, axisLabelPaint)
     }
 
     private fun buildSmoothPath(
         points: FloatArray,
+        leftX: Float,
         width: Float,
-        topPad: Float,
         usableH: Float,
         baseY: Float,
         outStroke: Path,
@@ -443,14 +617,14 @@ class TelemetrySparklineView @JvmOverloads constructor(
         if (n < 2) return
 
         val stepX = width / (n - 1).toFloat()
-        var prevX = 0f
+        var prevX = leftX
         var prevY = baseY - (points[0].coerceIn(0f, 1f) * usableH)
         outStroke.moveTo(prevX, prevY)
-        outFill?.moveTo(0f, baseY)
+        outFill?.moveTo(leftX, baseY)
         outFill?.lineTo(prevX, prevY)
 
         for (i in 1 until n) {
-            val curX = i * stepX
+            val curX = leftX + i * stepX
             val curY = baseY - (points[i].coerceIn(0f, 1f) * usableH)
             val midX = (prevX + curX) / 2f
             outStroke.cubicTo(midX, prevY, midX, curY, curX, curY)
@@ -459,7 +633,7 @@ class TelemetrySparklineView @JvmOverloads constructor(
             prevY = curY
         }
 
-        outFill?.lineTo(width, baseY)
+        outFill?.lineTo(leftX + width, baseY)
         outFill?.close()
     }
 }

@@ -29,13 +29,18 @@
             android:background="@android:color/transparent"
             android:clickable="true"
             android:focusable="true"
-            android:text="update"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
+            android:padding="0dp"
+            android:text="Обновить"
             android:textColor="@color/buttons_icon_color"
             android:textSize="@dimen/button_font_size"
             app:icon="@drawable/update"
             app:iconGravity="textTop"
             app:iconPadding="@dimen/icon_padding"
-            app:iconTint="#fff" />
+            app:iconSize="28dp"
+            app:iconTint="#FFFFFF" />
 
         <ImageView
             android:id="@+id/logo"
@@ -83,13 +88,14 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:padding="0dp"
-            android:text="Settings"
+            android:maxLines="1"
+            android:text="Настройки"
             android:textColor="@color/buttons_icon_color"
             android:textSize="@dimen/button_font_size"
             app:icon="@drawable/ic_settings"
             app:iconGravity="textTop"
             app:iconPadding="@dimen/icon_padding"
-            app:iconSize="30dp"
+            app:iconSize="28dp"
             app:iconTint="#FFFFFF" />
     </LinearLayout>
 
@@ -232,7 +238,7 @@
             app:layout_constraintStart_toStartOf="@+id/connect"
             app:layout_constraintTop_toTopOf="@+id/connect" />
 
-        <!-- Главная кнопка CONNECT / DISCONNECT -->
+        <!-- Главная кнопка ПОДКЛЮЧИТЬ / ОТКЛЮЧИТЬ -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/connect"
             android:layout_width="192dp"
@@ -240,11 +246,15 @@
             android:clickable="true"
             android:focusable="true"
             android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.08"
-            android:text="CONNECT"
+            android:letterSpacing="0.04"
+            android:maxLines="1"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="22dp"
+            android:text="ПОДКЛЮЧИТЬ"
             android:textAllCaps="true"
             android:textColor="#FFFFFF"
-            android:textSize="19sp"
+            android:textSize="16sp"
             app:backgroundTint="@null"
             app:cornerRadius="96dp"
             app:elevation="8dp"
@@ -254,22 +264,24 @@
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintVertical_bias="0.45" />
 
-        <!-- Статус текстом — под кнопкой connect -->
+        <!-- Статус текстом — под текстом кнопки connect -->
         <TextView
             android:id="@+id/connectionStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:drawablePadding="5dp"
             android:elevation="10dp"
-            android:letterSpacing="0.1"
-            android:text="DISCONNECTED"
-            android:textColor="#FF5252"
-            android:textSize="11sp"
+            android:gravity="center_vertical"
+            android:letterSpacing="0.05"
+            android:text="ОТКЛЮЧЕНО"
+            android:textColor="#FF8A80"
+            android:textSize="11.5sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="@+id/connect"
             app:layout_constraintEnd_toEndOf="@+id/connect"
             app:layout_constraintStart_toStartOf="@+id/connect"
             app:layout_constraintTop_toTopOf="@+id/connect"
-            app:layout_constraintVertical_bias="0.66" />
+            app:layout_constraintVertical_bias="0.67" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
@@ -417,7 +429,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="monospace"
-                android:text="VERSION: v0.0.0 (32)"
+                android:text="ВЕРСИЯ: v0.0.0 (32)"
                 android:textColor="@color/green"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -458,7 +470,7 @@
             android:minHeight="0dp"
             android:paddingHorizontal="8dp"
             android:paddingVertical="5dp"
-            android:text="LOG"
+            android:text="ЛОГ"
             android:textColor="#fff"
             android:textSize="11sp" />
     </LinearLayout>
@@ -668,7 +680,7 @@
                             android:id="@+id/tvRx"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0 B/s"
+                            android:text="0 Б/с"
                             android:textColor="#FFFFFF"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -685,7 +697,7 @@
                             android:id="@+id/tvTx"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0 B/s"
+                            android:text="0 Б/с"
                             android:textColor="#BDBDBD"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -726,7 +738,7 @@
                             android:id="@+id/tvRxm"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0 B"
+                            android:text="0 Б"
                             android:textColor="#F2F3F6"
                             android:textSize="11sp" />
 
@@ -742,7 +754,7 @@
                             android:id="@+id/tvTxm"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0 B"
+                            android:text="0 Б"
                             android:textColor="#BDBDBD"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -753,8 +765,8 @@
             <org.alco.anet.TelemetrySparklineView
                 android:id="@+id/telemetrySparklineView"
                 android:layout_width="match_parent"
-                android:layout_height="34dp"
-                android:layout_marginTop="4dp" />
+                android:layout_height="84dp"
+                android:layout_marginTop="6dp" />
         </LinearLayout>
 
     </LinearLayout>

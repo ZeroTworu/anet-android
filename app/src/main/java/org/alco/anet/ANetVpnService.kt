@@ -121,6 +121,35 @@ class ANetVpnService : VpnService() {
         @Volatile var cachedTotalTxStr: String = ""
         @Volatile var cachedRttMs: Long = -1L
 
+        private const val TELEMETRY_HISTORY_SIZE = 60
+        private val telemetryHistoryLock = Any()
+        private val cachedRxBpsHistory = LongArray(TELEMETRY_HISTORY_SIZE)
+        private val cachedTxBpsHistory = LongArray(TELEMETRY_HISTORY_SIZE)
+
+        fun pushTelemetryBpsSample(rxBps: Long, txBps: Long) {
+            synchronized(telemetryHistoryLock) {
+                System.arraycopy(cachedRxBpsHistory, 1, cachedRxBpsHistory, 0, TELEMETRY_HISTORY_SIZE - 1)
+                System.arraycopy(cachedTxBpsHistory, 1, cachedTxBpsHistory, 0, TELEMETRY_HISTORY_SIZE - 1)
+                cachedRxBpsHistory[TELEMETRY_HISTORY_SIZE - 1] = rxBps.coerceAtLeast(0L)
+                cachedTxBpsHistory[TELEMETRY_HISTORY_SIZE - 1] = txBps.coerceAtLeast(0L)
+            }
+        }
+
+        fun clearTelemetryBpsHistory() {
+            synchronized(telemetryHistoryLock) {
+                cachedRxBpsHistory.fill(0L)
+                cachedTxBpsHistory.fill(0L)
+            }
+        }
+
+        fun getRxBpsHistorySnapshot(): LongArray = synchronized(telemetryHistoryLock) {
+            cachedRxBpsHistory.clone()
+        }
+
+        fun getTxBpsHistorySnapshot(): LongArray = synchronized(telemetryHistoryLock) {
+            cachedTxBpsHistory.clone()
+        }
+
         const val STATE_DISCONNECTED = 0
         const val STATE_CONNECTING = 1
         const val STATE_CONNECTED = 2
@@ -658,6 +687,7 @@ class ANetVpnService : VpnService() {
         txCurve: FloatArray
     ) {
         renewWakeLock(force = false)
+        pushTelemetryBpsSample(rxBps, txBps)
         cachedRxCurve = rxCurve
         cachedTxCurve = txCurve
         cachedRxSpeedStr = rxSpeedStr
@@ -733,6 +763,7 @@ class ANetVpnService : VpnService() {
 
     private fun stopVpnInternal() {
         isServiceRunning = false
+        clearTelemetryBpsHistory()
         cachedRxCurve = FloatArray(0)
         cachedTxCurve = FloatArray(0)
         releaseLocks()
@@ -780,12 +811,13 @@ class ANetVpnService : VpnService() {
         cachedAccountTraffic = ""
         cachedAccountSpeed = ""
         cachedAccountSessions = ""
+        clearTelemetryBpsHistory()
         cachedRxCurve = FloatArray(0)
         cachedTxCurve = FloatArray(0)
-        cachedRxSpeedStr = "0 B/s"
-        cachedTxSpeedStr = "0 B/s"
-        cachedTotalRxStr = "0 B"
-        cachedTotalTxStr = "0 B"
+        cachedRxSpeedStr = "0 Б/с"
+        cachedTxSpeedStr = "0 Б/с"
+        cachedTotalRxStr = "0 Б"
+        cachedTotalTxStr = "0 Б"
 
         Thread {
             val nativeStopWorker = Thread {

@@ -16,7 +16,7 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="Choose Apps for VPN"
+            android:text="Приложения для VPN"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold"
@@ -26,7 +26,8 @@
             android:id="@+id/btnSave"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="SAVE"
+            android:text="СОХРАНИТЬ"
+            android:textSize="13sp"
             android:textColor="@color/white"
             android:backgroundTint="@color/orange" />
     </LinearLayout>

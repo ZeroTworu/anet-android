@@ -571,7 +571,7 @@ class MainActivity : AppCompatActivity() {
 
             progressBar = dialogView.findViewById<ProgressBar>(R.id.updateProgress)
 
-            versionView.text = "Version: $version"
+            versionView.text = "Версия: $version"
             changelogView.text = body
 
             builder.setView(dialogView)
@@ -801,10 +801,10 @@ class MainActivity : AppCompatActivity() {
             lastVpnEventText = savedInstanceState.getString("vpn_event_text", "")
             lastVpnEventColor = savedInstanceState.getInt("vpn_event_color", Color.WHITE)
             tvRtt.text = savedInstanceState.getString("stat_rtt", "— мс")
-            tvRx.text = savedInstanceState.getString("stat_rx", "0 B/s")
-            tvTx.text = savedInstanceState.getString("stat_tx", "0 B/s")
-            tvRxm.text = savedInstanceState.getString("stat_rxm", "0 B")
-            tvTxm.text = savedInstanceState.getString("stat_txm", "0 B")
+            tvRx.text = savedInstanceState.getString("stat_rx", "0 Б/с")
+            tvTx.text = savedInstanceState.getString("stat_tx", "0 Б/с")
+            tvRxm.text = savedInstanceState.getString("stat_rxm", "0 Б")
+            tvTxm.text = savedInstanceState.getString("stat_txm", "0 Б")
 
             lastConnCondition = savedInstanceState.getInt("conn_condition", lastConnCondition)
             lastConnPulseColor = savedInstanceState.getInt("conn_pulse_color", lastConnPulseColor)
@@ -1803,8 +1803,8 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, AppSelectionActivity::class.java))
             },
             SettingItem(
-                title = "Локальные правила (Overrides)",
-                subtitle = "Списки прямого доступа (Direct), блокировки (Block) и туннеля (Proxy)",
+                title = "Локальные правила",
+                subtitle = "Списки обхода (Прямой), блокировки и туннеля",
                 iconRes = R.drawable.dot
             ) {
                 showRoutingOverridesDialog()
@@ -2027,14 +2027,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         val titleView = TextView(this).apply {
-            text = "Локальные правила (Overrides)"
+            text = "Локальные правила маршрутизации"
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f)
             setTypeface(null, android.graphics.Typeface.BOLD)
             setTextColor(Color.WHITE)
         }
 
+        val displayProfileName = when (selectedConfigName) {
+            SERVER_CONFIG_NAME -> "Серверный конфиг"
+            "Unknown" -> "Не выбран"
+            else -> selectedConfigName
+        }
         val subTitleView = TextView(this).apply {
-            text = "Профиль: $selectedConfigName"
+            text = "Профиль: $displayProfileName"
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(Color.parseColor("#EEBC7A"))
         }
@@ -2151,23 +2156,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            styleTab(btnTabDirect, "Direct", overrides.direct.size, currentTab == OverrideTab.DIRECT, Color.parseColor("#4CAF50"))
-            styleTab(btnTabBlock, "Block", overrides.block.size, currentTab == OverrideTab.BLOCK, Color.parseColor("#FF5252"))
-            styleTab(btnTabProxy, "Proxy", overrides.proxy.size, currentTab == OverrideTab.PROXY, Color.parseColor("#EEBC7A"))
+            styleTab(btnTabDirect, "Прямой", overrides.direct.size, currentTab == OverrideTab.DIRECT, Color.parseColor("#4CAF50"))
+            styleTab(btnTabBlock, "Блок", overrides.block.size, currentTab == OverrideTab.BLOCK, Color.parseColor("#FF5252"))
+            styleTab(btnTabProxy, "Туннель", overrides.proxy.size, currentTab == OverrideTab.PROXY, Color.parseColor("#EEBC7A"))
 
             when (currentTab) {
                 OverrideTab.DIRECT -> {
-                    tvHint.text = "⚡ Direct Split: трафик идёт напрямую мимо VPN через физическую сеть."
+                    tvHint.text = "⚡ Напрямую: трафик идёт мимо VPN через физическую сеть."
                     tvHint.setTextColor(Color.parseColor("#4CAF50"))
                     etInput.hint = "*.home.arpa, 192.168.1.0/24"
                 }
                 OverrideTab.BLOCK -> {
-                    tvHint.text = "🚫 Block: запросы блокируются локально внутри DNS (0.0.0.0)."
+                    tvHint.text = "🚫 Блокировка: запросы блокируются локально внутри DNS (0.0.0.0)."
                     tvHint.setTextColor(Color.parseColor("#FF5252"))
                     etInput.hint = "metrics.telemetry.com, 198.51.100.0/24"
                 }
                 OverrideTab.PROXY -> {
-                    tvHint.text = "🛡️ Proxy: трафик принудительно направляется в шифрованный VPN-туннель."
+                    tvHint.text = "🛡️ Туннель: трафик принудительно направляется в шифрованный VPN-туннель."
                     tvHint.setTextColor(Color.parseColor("#EEBC7A"))
                     etInput.hint = "blocked-service.dev, internal-api.io"
                 }
@@ -3485,18 +3490,19 @@ class MainActivity : AppCompatActivity() {
                     if (lastConnRttMs <= 0L) {
                         tvRtt.text = "— мс"
                     }
-                    tvRx.text = "0 B/s"
-                    tvTx.text = "0 B/s"
-                    tvRxm.text = "0 B"
-                    tvTxm.text = "0 B"
+                    tvRx.text = "0 Б/с"
+                    tvTx.text = "0 Б/с"
+                    tvRxm.text = "0 Б"
+                    tvTxm.text = "0 Б"
                     hasNativeTelemetryCurve = false
+                    ANetVpnService.clearTelemetryBpsHistory()
                     telemetrySparklineView.clearGraph()
                     clearAccountInfoUi()
                     if (wasConnected) {
                         requestConnectivityRecheck(silent = true)
                     }
 
-                    connectButton.text = "CONNECT"
+                    connectButton.text = "ПОДКЛЮЧИТЬ"
                     connectButton.isEnabled = true
 
                     val readyColors = intArrayOf(
@@ -3511,14 +3517,18 @@ class MainActivity : AppCompatActivity() {
 
                     connectionStatusLabel.setLeftIcon(
                         R.drawable.block,
-                        "DISCONNECTED",
+                        "ОТКЛЮЧЕНО",
                         offsetX = -2,
                         offsetY = 0,
                         color = (0xFFFF5252.toInt()),
-                        widthDp = 12,
-                        heightDp = 12
+                        widthDp = 13,
+                        heightDp = 13
                     )
-                    connectionStatusLabel.setTextColor(ContextCompat.getColor(this, R.color.grey_light))
+                    styleConnectionStatusBadge(
+                        textColor = Color.parseColor("#FF8A80"),
+                        bgColor = Color.parseColor("#24FF5252"),
+                        strokeColor = Color.parseColor("#66FF5252")
+                    )
                     serverSelectContainer.isEnabled = true
                     refreshSelectedServerIndicator()
                     serverSelectIcon.setImageResource(R.drawable.chevron_down)
@@ -3527,6 +3537,7 @@ class MainActivity : AppCompatActivity() {
                 State.CONNECTING -> {
                     val statusText = customStatusText ?: "CONNECTING..."
                     val isStopping = statusText.startsWith("STOPPING")
+                    val isReconnecting = statusText.startsWith("RECONNECTING")
                     if (!isStopping) {
                         mainHandler.removeCallbacks(connectTimeoutRunnable)
                         mainHandler.postDelayed(connectTimeoutRunnable, 30_000L)
@@ -3543,7 +3554,7 @@ class MainActivity : AppCompatActivity() {
                         animator.start()
                     }
 
-                    connectButton.text = if (isStopping) "STOPPING" else "CANCEL"
+                    connectButton.text = if (isStopping) "ОСТАНОВКА" else "ОТМЕНА"
                     connectButton.isEnabled = !isStopping
 
                     val workingColors = intArrayOf(
@@ -3556,16 +3567,25 @@ class MainActivity : AppCompatActivity() {
                     )
                     connectButton.background = createNeonRingDrawable(workingColors)
 
+                    val badgeLabel = when {
+                        isStopping -> "ОТКЛЮЧЕНИЕ..."
+                        isReconnecting -> "ПЕРЕПОДКЛ..."
+                        else -> "ПОДКЛЮЧЕНИЕ..."
+                    }
                     connectionStatusLabel.setLeftIcon(
                         R.drawable.update,
-                        if (isStopping) "STOPPING" else "CONNECTING",
+                        badgeLabel,
                         offsetX = -2,
                         offsetY = 0,
-                        color = (0xFFFE6102.toInt()),
-                        widthDp = 12,
-                        heightDp = 12
+                        color = (0xFFFF9800.toInt()),
+                        widthDp = 13,
+                        heightDp = 13
                     )
-                    connectionStatusLabel.setTextColor(ContextCompat.getColor(this, R.color.grey_light))
+                    styleConnectionStatusBadge(
+                        textColor = Color.parseColor("#FFCC80"),
+                        bgColor = Color.parseColor("#24FE6102"),
+                        strokeColor = Color.parseColor("#66FE6102")
+                    )
                     serverSelectContainer.isEnabled = !isStopping
                     serverIndicator.imageTintList = ColorStateList.valueOf(Color.parseColor("#669D29"))
                 }
@@ -3578,7 +3598,7 @@ class MainActivity : AppCompatActivity() {
                     spinner.visibility = View.INVISIBLE
                     spinner.clearAnimation()
 
-                    connectButton.text = "STOP"
+                    connectButton.text = "ОТКЛЮЧИТЬ"
                     connectButton.isEnabled = true
 
                     val neonColors = intArrayOf(
@@ -3593,14 +3613,18 @@ class MainActivity : AppCompatActivity() {
 
                     connectionStatusLabel.setLeftIcon(
                         R.drawable.dot,
-                        "CONNECTED",
+                        "ПОДКЛЮЧЕНО",
                         offsetX = -2,
                         offsetY = 0,
-                        color = (0xFF4CAF50.toInt()),
-                        widthDp = 12,
-                        heightDp = 12
+                        color = (0xFF00E676.toInt()),
+                        widthDp = 11,
+                        heightDp = 11
                     )
-                    connectionStatusLabel.setTextColor(ContextCompat.getColor(this, R.color.grey_light))
+                    styleConnectionStatusBadge(
+                        textColor = Color.parseColor("#69F0AE"),
+                        bgColor = Color.parseColor("#2400E676"),
+                        strokeColor = Color.parseColor("#6600E676")
+                    )
                     serverSelectContainer.isEnabled = true
                     serverSelectIcon.setImageResource(R.drawable.block)
                     refreshSelectedServerIndicator()
@@ -3656,13 +3680,13 @@ class MainActivity : AppCompatActivity() {
         val mbps = speedStr.toDoubleOrNull()
         if (mbps != null) {
             return when {
-                mbps >= 1000.0 -> String.format(Locale.US, "%.2f Gbps", mbps / 1000.0)
-                mbps >= 1.0 -> String.format(Locale.US, "%.2f Mbps", mbps)
-                mbps >= 0.001 -> String.format(Locale.US, "%.1f Kbps", mbps * 1000.0)
-                else -> "0 Kbps"
+                mbps >= 1000.0 -> String.format(Locale.US, "%.2f Гбит/с", mbps / 1000.0)
+                mbps >= 1.0 -> String.format(Locale.US, "%.2f Мбит/с", mbps)
+                mbps >= 0.001 -> String.format(Locale.US, "%.1f Кбит/с", mbps * 1000.0)
+                else -> "0 Кбит/с"
             }
         }
-        return if (speedStr.isNotBlank()) speedStr else "0 B/s"
+        return if (speedStr.isNotBlank()) speedStr else "0 Б/с"
     }
 
     private fun parseRateToBps(raw: String): Double {
@@ -3710,8 +3734,8 @@ class MainActivity : AppCompatActivity() {
             }
             tvRx.text = rxSpeed
             tvTx.text = txSpeed
-            tvRxm.text = if (rxTotal.isNotBlank()) rxTotal else "0 B"
-            tvTxm.text = if (txTotal.isNotBlank()) txTotal else "0 B"
+            tvRxm.text = if (rxTotal.isNotBlank()) rxTotal else "0 Б"
+            tvTxm.text = if (txTotal.isNotBlank()) txTotal else "0 Б"
             if (!hasNativeTelemetryCurve) {
                 telemetrySparklineView.pushFallbackSpeedSample(rxBps, txBps)
             }
@@ -4101,8 +4125,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
-            if (rxCurve.isNotEmpty() || txCurve.isNotEmpty()) {
+            val rxHist = ANetVpnService.getRxBpsHistorySnapshot()
+            val txHist = ANetVpnService.getTxBpsHistorySnapshot()
+            if (rxHist.any { it > 0L } || txHist.any { it > 0L } || rxCurve.isNotEmpty() || txCurve.isNotEmpty()) {
                 hasNativeTelemetryCurve = true
+                telemetrySparklineView.setSpeedHistory(rxHist, txHist)
                 telemetrySparklineView.setCurves(rxCurve, txCurve)
             } else if (!hasNativeTelemetryCurve) {
                 telemetrySparklineView.pushFallbackSpeedSample(rxBps.toDouble(), txBps.toDouble())
@@ -4338,7 +4365,18 @@ class MainActivity : AppCompatActivity() {
         val targetHeight = heightDp.dpToPx()
 
         original.setBounds(0, 0, targetWidth, targetHeight)
+        compoundDrawablePadding = 5.dpToPx()
         setCompoundDrawables(original, null, null, null)
+    }
+
+    private fun styleConnectionStatusBadge(@ColorInt textColor: Int, @ColorInt bgColor: Int, @ColorInt strokeColor: Int) {
+        connectionStatusLabel.setTextColor(textColor)
+        connectionStatusLabel.setPadding(9.dpToPx(), 3.dpToPx(), 9.dpToPx(), 3.dpToPx())
+        connectionStatusLabel.background = android.graphics.drawable.GradientDrawable().apply {
+            cornerRadius = 12f * resources.displayMetrics.density
+            setColor(bgColor)
+            setStroke(1.dpToPx(), strokeColor)
+        }
     }
 
     private fun createNeonRingDrawable(gradientColors: IntArray): Drawable {
@@ -4488,6 +4526,7 @@ class MainActivity : AppCompatActivity() {
         handleVpnState(stateCode, "", getVpnServerName())
         if (ANetVpnService.isServiceRunning && (ANetVpnService.cachedRxCurve.isNotEmpty() || ANetVpnService.cachedTxCurve.isNotEmpty())) {
             hasNativeTelemetryCurve = true
+            telemetrySparklineView.setSpeedHistory(ANetVpnService.getRxBpsHistorySnapshot(), ANetVpnService.getTxBpsHistorySnapshot())
             telemetrySparklineView.setCurves(ANetVpnService.cachedRxCurve, ANetVpnService.cachedTxCurve)
             if (ANetVpnService.cachedRxSpeedStr.isNotBlank()) tvRx.text = ANetVpnService.cachedRxSpeedStr
             if (ANetVpnService.cachedTxSpeedStr.isNotBlank()) tvTx.text = ANetVpnService.cachedTxSpeedStr

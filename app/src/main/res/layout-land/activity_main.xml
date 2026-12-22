@@ -109,11 +109,15 @@
                 android:nextFocusDown="@+id/serverSelectContainer"
                 android:nextFocusRight="@+id/btnCheckUpdate"
                 android:fontFamily="sans-serif-medium"
-                android:letterSpacing="0.08"
-                android:text="CONNECT"
+                android:letterSpacing="0.04"
+                android:maxLines="1"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="22dp"
+                android:text="ПОДКЛЮЧИТЬ"
                 android:textAllCaps="true"
                 android:textColor="#FFFFFF"
-                android:textSize="18sp"
+                android:textSize="15sp"
                 app:backgroundTint="@null"
                 app:cornerRadius="90dp"
                 app:elevation="8dp"
@@ -126,10 +130,12 @@
                 android:id="@+id/connectionStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:drawablePadding="5dp"
                 android:elevation="10dp"
-                android:letterSpacing="0.1"
-                android:text="DISCONNECTED"
-                android:textColor="#FF5252"
+                android:gravity="center_vertical"
+                android:letterSpacing="0.05"
+                android:text="ОТКЛЮЧЕНО"
+                android:textColor="#FF8A80"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 app:layout_constraintBottom_toBottomOf="@+id/connect"
@@ -301,7 +307,11 @@
                 android:nextFocusLeft="@+id/connect"
                 android:nextFocusRight="@+id/btnSettings"
                 android:nextFocusDown="@+id/connectivityShieldCard"
-                android:text="Update"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:text="Обновить"
                 android:textColor="@color/buttons_icon_color"
                 android:textSize="@dimen/button_font_size"
                 app:icon="@drawable/update"
@@ -322,8 +332,9 @@
                 android:nextFocusDown="@+id/connectivityShieldCard"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:maxLines="1"
                 android:paddingHorizontal="8dp"
-                android:text="Settings"
+                android:text="Настройки"
                 android:textColor="@color/buttons_icon_color"
                 android:textSize="@dimen/button_font_size"
                 app:icon="@drawable/ic_settings"
@@ -642,7 +653,7 @@
                                 android:id="@+id/tvRx"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 B/s"
+                                android:text="0 Б/с"
                                 android:textColor="#FFFFFF"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
@@ -659,7 +670,7 @@
                                 android:id="@+id/tvTx"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 B/s"
+                                android:text="0 Б/с"
                                 android:textColor="#BDBDBD"
                                 android:textSize="10sp" />
                         </LinearLayout>
@@ -697,7 +708,7 @@
                                 android:id="@+id/tvRxm"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 B"
+                                android:text="0 Б"
                                 android:textColor="#F2F3F6"
                                 android:textSize="10sp" />
 
@@ -713,7 +724,7 @@
                                 android:id="@+id/tvTxm"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0 B"
+                                android:text="0 Б"
                                 android:textColor="#BDBDBD"
                                 android:textSize="10sp" />
                         </LinearLayout>
@@ -723,8 +734,8 @@
                 <org.alco.anet.TelemetrySparklineView
                     android:id="@+id/telemetrySparklineView"
                     android:layout_width="match_parent"
-                    android:layout_height="24dp"
-                    android:layout_marginTop="2dp" />
+                    android:layout_height="62dp"
+                    android:layout_marginTop="4dp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -754,7 +765,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="VERSION: v0.0.0 (32)"
+                    android:text="ВЕРСИЯ: v0.0.0 (32)"
                     android:textColor="@color/green"
                     android:textSize="10sp"
                     android:textStyle="bold" />
@@ -797,7 +808,7 @@
                 android:minHeight="0dp"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="4dp"
-                android:text="LOG"
+                android:text="ЛОГ"
                 android:textColor="#FFFFFF"
                 android:textSize="10sp" />
         </LinearLayout>
