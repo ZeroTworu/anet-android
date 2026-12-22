@@ -404,7 +404,7 @@ class ANetVpnService : VpnService() {
             // чтобы приложения с зашитыми IPv6-адресами (Telegram на мобильных сетях 4G)
             // не утекали мимо IPv4 VPN и мгновенно переключались на IPv4 через TCP RST от ядра ANet.
             builder.addAddress("fd00:ec54:1::2", 128)
-            builder.addRoute("2000::/3", 3)
+            builder.addRoute("2000::", 3)
             if (VERSION.SDK_INT >= VERSION_CODES.R && effectiveMtu < 1280) {
                 effectiveMtu = 1280
             }
